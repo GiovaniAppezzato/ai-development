@@ -16,10 +16,12 @@ Projeto de bootstrap
 └── Nova service account ─────► sa-tf-<negocio>-<ambiente>
         ├── pode ser assumida só pelo repositório do projeto
         ├── lê e grava apenas o prefixo do projeto no bucket
-        └── administra o novo projeto
+        └── Owner no novo projeto
 ```
 
 Cada projeto tem a sua service account. Dev e prd são projetos diferentes, então têm service accounts diferentes: o pipeline de dev não alcança a produção.
+
+A service account do Terraform recebe `Owner` no projeto que gerencia. Com isso, ela cria qualquer recurso e qualquer permissão dentro dele, e tudo o que é permissão de outras identidades (service accounts das aplicações, acesso público, WIF das aplicações) fica declarado no Terraform. A preparação desta skill é feita uma única vez por projeto; depois dela, nenhum recurso novo exige voltar ao `gcloud`.
 
 ## Modo de trabalho
 
@@ -120,14 +122,18 @@ gcloud storage buckets add-iam-policy-binding gs://<BUCKET> --member="serviceAcc
 
 A service account consegue listar o bucket, mas só lê e grava os arquivos do próprio prefixo. O título da condição precisa ser diferente para cada projeto.
 
-c) Administração do projeto:
+c) Poder total no projeto:
 
 ```bash
-gcloud projects add-iam-policy-binding <PROJECT_ID> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/editor"
-gcloud projects add-iam-policy-binding <PROJECT_ID> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/resourcemanager.projectIamAdmin"
+gcloud projects add-iam-policy-binding <PROJECT_ID> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/owner"
 ```
 
-`Editor` cria os recursos e `Project IAM Admin` cria as permissões entre os serviços. É o ponto de partida simples; ofereça restringir a papéis específicos depois.
+Explique se perguntarem:
+
+- **Por que `Owner`**: `Editor` não altera políticas de permissão de recursos (deixar um Cloud Run público, ligar uma service account de aplicação ao WIF, permitir que uma service account use outra). Com `Editor`, cada recurso desses exigiria ampliar a service account na mão. `Owner` cobre tudo de uma vez.
+- **O que continua isolado**: o `Owner` vale só neste projeto, o acesso ao bucket fica limitado ao prefixo e só o repositório liberado assume a service account.
+- **O risco aceito**: o pipeline pode fazer qualquer coisa no projeto, inclusive excluí-lo e dar permissões. A proteção é revisar o `plan` antes do merge.
+- **Permissões das próprias service accounts do Terraform** ficam fora do código que elas executam, aqui no bootstrap: um PR não consegue ampliar o poder do pipeline, e uma mudança errada não tranca o Terraform para fora.
 
 Se a etapa 6 disser que a service account não existe, espere alguns segundos e repita.
 
@@ -180,8 +186,7 @@ Para que só a branch principal consiga usar a service account de produção, a 
 Apresente os comandos e explique o efeito; quem executa é o desenvolvedor.
 
 ```bash
-gcloud projects remove-iam-policy-binding <PROJECT_ID> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/editor"
-gcloud projects remove-iam-policy-binding <PROJECT_ID> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/resourcemanager.projectIamAdmin"
+gcloud projects remove-iam-policy-binding <PROJECT_ID> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/owner"
 gcloud storage buckets remove-iam-policy-binding gs://<BUCKET> --member="serviceAccount:<SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com" --role="roles/storage.objectAdmin" --all
 gcloud iam service-accounts delete <SA_NAME>@<BOOTSTRAP_ID>.iam.gserviceaccount.com --project=<BOOTSTRAP_ID>
 gcloud projects delete <PROJECT_ID>

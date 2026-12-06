@@ -44,6 +44,7 @@ cd /mnt/c && powershell.exe -NoProfile -Command "gcloud projects list 2>&1"
 - **Service account**: mora em um projeto (o e-mail mostra qual), mas pode receber permissões em qualquer outro.
 - **Workload Identity Federation**: o GitHub emite um token temporário do job, o WIF confere e entrega credenciais curtas da service account. Nenhuma chave fica guardada. É gratuito.
 - **Estado**: o Terraform guarda o que criou num backend. Use o backend `gcs` com versionamento ligado e trava nativa.
+- **Modelo de permissões**: a service account do Terraform de cada projeto recebe `Owner` naquele projeto e acesso só ao prefixo dele no bucket de estado. Tudo o que é permissão de outras identidades (service accounts de execução e de deploy de cada aplicação, acesso público, WIF das aplicações) fica declarado no Terraform. As permissões das próprias service accounts do Terraform ficam fora do código, no bootstrap, para um PR não conseguir ampliar o poder do pipeline.
 
 ## Fluxo
 
@@ -175,7 +176,7 @@ gcloud iam workload-identity-pools providers describe github --project=<BOOTSTRA
 
 ### 8. Adicionar o primeiro projeto
 
-Use a skill `my-gcp-terraform-project` para cada projeto que o Terraform vai gerenciar: ela cria a service account, as permissões e entrega as variáveis do GitHub.
+Use a skill `my-gcp-terraform-project` para cada projeto que o Terraform vai gerenciar: ela cria a service account do Terraform com `Owner` no projeto e acesso ao prefixo do estado, libera o repositório no WIF e entrega o backend e as variáveis do GitHub.
 
 ## Ligação com o repositório
 

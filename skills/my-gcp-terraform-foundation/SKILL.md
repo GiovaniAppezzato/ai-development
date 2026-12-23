@@ -196,7 +196,9 @@ Depois da base pronta, o repositório da aplicação precisa de:
   Com mais de um ambiente, cada diretório (`environments/prd`, `environments/dev`) tem o seu `backend.tf` apontando para o prefixo do próprio projeto. O bloco `backend` não aceita variáveis, por isso os valores ficam literais.
 
 - **Workflow** com `google-github-actions/auth` (provedor do WIF e service account), `plan` em pull requests e `apply` depois do merge na branch principal. Decida com o desenvolvedor se o `apply` é automático ou com aprovação manual.
-- **Variáveis do repositório** (não são segredos): provedor do WIF, service account e ID do projeto. O bucket e o prefixo não entram, porque já estão no `backend.tf`.
+- **Variáveis do repositório** (não são segredos): `GCP_WORKLOAD_IDENTITY_PROVIDER` e `GCP_TERRAFORM_SERVICE_ACCOUNT`. O ID do projeto fica no `terraform.tfvars`, e o bucket e o prefixo no `backend.tf`.
+
+A estrutura do Terraform no repositório, o workflow e a ordem do primeiro push estão detalhados na skill `my-gcp-terraform-project`.
 
 ## Armadilhas conhecidas
 
